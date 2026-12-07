@@ -16,6 +16,7 @@ enum ListKey {
   placement_status
   rejection_reason
   lead_source
+  lead_category
   language
   region
   city
@@ -32,13 +33,14 @@ model LookupValue {
   requiresNote Boolean       @default(false) // e.g. rejection reason "אחר"
   isActive     Boolean       @default(true) // never delete — deactivate
 
-  candidatesByStatus  Candidate[]         @relation("CandidateStatus")
-  candidatesBySource  Candidate[]         @relation("CandidateSource")
-  candidatesByCity    Candidate[]         @relation("CandidateCity")
-  candidateLanguages  CandidateLanguage[]
-  branches            Branch[]
-  placementsByStatus  Placement[]         @relation("PlacementStatus")
-  placementsRejection Placement[]         @relation("PlacementRejection")
+  candidatesByStatus   Candidate[]         @relation("CandidateStatus")
+  candidatesBySource   Candidate[]         @relation("CandidateSource")
+  candidatesByCity     Candidate[]         @relation("CandidateCity")
+  candidatesByCategory Candidate[]         @relation("CandidateCategory")
+  candidateLanguages   CandidateLanguage[]
+  branches             Branch[]
+  placementsByStatus   Placement[]         @relation("PlacementStatus")
+  placementsRejection  Placement[]         @relation("PlacementRejection")
 
   @@unique([listKey, label])
   @@index([listKey, isActive, sortOrder])
@@ -66,14 +68,14 @@ model User {
   isActive      Boolean   @default(true)
   createdAt     DateTime  @default(now())
 
-  accounts       Account[]
-  sessions       Session[]
-  branches       UserBranch[]
-  notifications  Notification[]
-  ownedCandidates Candidate[]  @relation("CandidateOwner")
-  activities     Activity[]
-  tasks          Task[]
-  jobsCreated    Job[]
+  accounts        Account[]
+  sessions        Session[]
+  branches        UserBranch[]
+  notifications   Notification[]
+  ownedCandidates Candidate[]    @relation("CandidateOwner")
+  activities      Activity[]
+  tasks           Task[]
+  jobsCreated     Job[]
 }
 
 model Account {
@@ -134,11 +136,11 @@ model Notification {
 // ───────── Companies
 
 model Company {
-  id        String    @id @default(cuid())
+  id        String   @id @default(cuid())
   name      String
   regNumber String?
   notes     String?
-  createdAt DateTime  @default(now())
+  createdAt DateTime @default(now())
 
   branches Branch[]
   contacts Contact[]
@@ -230,6 +232,8 @@ model Candidate {
   status           LookupValue? @relation("CandidateStatus", fields: [statusId], references: [id])
   sourceId         String?
   source           LookupValue? @relation("CandidateSource", fields: [sourceId], references: [id])
+  categoryId       String? // lead category (job field), editable list
+  category         LookupValue? @relation("CandidateCategory", fields: [categoryId], references: [id])
   summary          String? // visible to businesses
   ownerUserId      String?
   owner            User?        @relation("CandidateOwner", fields: [ownerUserId], references: [id])
@@ -358,11 +362,11 @@ model Activity {
 }
 
 model Task {
-  id           String    @id @default(cuid())
+  id           String     @id @default(cuid())
   candidateId  String?
   candidate    Candidate? @relation(fields: [candidateId], references: [id], onDelete: Cascade)
   assignedToId String
-  assignedTo   User      @relation(fields: [assignedToId], references: [id])
+  assignedTo   User       @relation(fields: [assignedToId], references: [id])
   title        String
   dueAt        DateTime
   doneAt       DateTime?

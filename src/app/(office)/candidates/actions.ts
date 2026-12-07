@@ -9,7 +9,7 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { requireOffice } from "@/lib/session";
 import { normalizePhone } from "@/lib/phone";
-import { MAX_UPLOAD_BYTES, mimeByExt, uploadRoot } from "@/lib/uploads";
+import { uploadError, uploadRoot } from "@/lib/uploads";
 import { Prisma } from "@/generated/prisma/client";
 
 export type FormState = { error?: string; existingId?: string; ok?: boolean } | null;
@@ -30,7 +30,7 @@ const phone = z.string().transform((v, ctx) => {
 const isDuplicate = (e: unknown) => e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002";
 
 // Form values are untrusted: a lookup id must belong to the expected list.
-async function assertListValue(id: string | null, listKey: "candidate_status" | "lead_source" | "city") {
+async function assertListValue(id: string | null, listKey: "candidate_status" | "lead_source" | "lead_category" | "city") {
   if (id && !(await db.lookupValue.findFirst({ where: { id, listKey }, select: { id: true } }))) {
     throw new Error(`invalid ${listKey}`);
   }
@@ -42,15 +42,23 @@ const quickSchema = z.object({
   fullName: z.string().trim().min(2, "יש להזין שם מלא"),
   phone,
   sourceId: optional,
+  categoryId: optional,
   note: optional,
 });
+
+// The CV is optional here; an empty file input arrives as a 0-byte File.
+const pickedFile = (v: FormDataEntryValue | null) => (v instanceof File && v.size > 0 ? v : null);
 
 export async function createCandidate(_: FormState, formData: FormData): Promise<FormState> {
   const user = await requireOffice();
   const parsed = quickSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { error: parsed.error.issues[0].message };
-  const { fullName, phone, sourceId, note } = parsed.data;
+  const { fullName, phone, sourceId, categoryId, note } = parsed.data;
   await assertListValue(sourceId, "lead_source");
+  await assertListValue(categoryId, "lead_category");
+  const cv = pickedFile(formData.get("cv"));
+  const cvError = cv && uploadError(cv); // checked before creating, so a bad file doesn't leave a half-made candidate
+  if (cvError) return { error: cvError };
 
   const existing = await db.candidate.findUnique({ where: { phone }, select: { id: true } });
   if (existing) return { error: DUPLICATE, existingId: existing.id };
@@ -67,6 +75,7 @@ export async function createCandidate(_: FormState, formData: FormData): Promise
         fullName,
         phone,
         sourceId,
+        categoryId,
         statusId: firstStatus?.id,
         ownerUserId: user.id,
         activities: note ? { create: { type: "note", body: note, userId: user.id } } : undefined,
@@ -77,6 +86,7 @@ export async function createCandidate(_: FormState, formData: FormData): Promise
     if (isDuplicate(e)) return { error: DUPLICATE }; // created by someone else a moment ago
     throw e;
   }
+  if (cv) await saveFile(id, cv);
   redirect(`/candidates/${id}`);
 }
 
@@ -99,6 +109,7 @@ const detailsSchema = z.object({
   birthDate: optional.transform((v) => (v ? new Date(v) : null)),
   cityId: optional,
   sourceId: optional,
+  categoryId: optional,
   summary: optional,
 });
 
@@ -108,6 +119,7 @@ export async function updateCandidate(id: string, _: FormState, formData: FormDa
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   await assertListValue(parsed.data.cityId, "city");
   await assertListValue(parsed.data.sourceId, "lead_source");
+  await assertListValue(parsed.data.categoryId, "lead_category");
 
   const languageIds = formData.getAll("languages").map(String);
   const languages = await db.lookupValue.findMany({
@@ -167,21 +179,23 @@ export async function addNote(id: string, formData: FormData) {
 
 export async function uploadFile(id: string, _: FormState, formData: FormData): Promise<FormState> {
   await requireOffice();
-  const file = formData.get("file");
-  if (!(file instanceof File) || file.size === 0) return { error: "לא נבחר קובץ" };
-  if (file.size > MAX_UPLOAD_BYTES) return { error: "הקובץ גדול מ-10MB" };
-  const ext = path.extname(file.name).toLowerCase();
-  if (!mimeByExt[ext]) return { error: "סוג קובץ לא נתמך (PDF, Word או תמונה)" };
+  const file = pickedFile(formData.get("file"));
+  if (!file) return { error: "לא נבחר קובץ" };
+  const error = uploadError(file);
+  if (error) return { error };
   await db.candidate.findUniqueOrThrow({ where: { id }, select: { id: true } });
-
-  // Stored under a random name; the original name is kept only in the DB.
-  const storagePath = `${id}/${randomUUID()}${ext}`;
-  await mkdir(path.join(uploadRoot(), id), { recursive: true });
-  await writeFile(path.join(uploadRoot(), storagePath), Buffer.from(await file.arrayBuffer()));
-  await db.candidateFile.create({ data: { candidateId: id, storagePath, filename: file.name } });
-
+  await saveFile(id, file);
   revalidatePath(`/candidates/${id}`);
   return { ok: true };
+}
+
+// Not exported, so not callable as an action: callers check access and uploadError first.
+async function saveFile(candidateId: string, file: File) {
+  // Stored under a random name; the original name is kept only in the DB.
+  const storagePath = `${candidateId}/${randomUUID()}${path.extname(file.name).toLowerCase()}`;
+  await mkdir(path.join(uploadRoot(), candidateId), { recursive: true });
+  await writeFile(path.join(uploadRoot(), storagePath), Buffer.from(await file.arrayBuffer()));
+  await db.candidateFile.create({ data: { candidateId, storagePath, filename: file.name } });
 }
 
 export async function deleteFile(fileId: string) {

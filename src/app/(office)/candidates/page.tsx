@@ -16,13 +16,14 @@ export default async function CandidatesPage({ searchParams }: PageProps<"/candi
   const user = await requireOffice();
   const sp = await searchParams;
   const param = (k: string) => (typeof sp[k] === "string" && sp[k] ? (sp[k] as string) : undefined);
-  const [q, status, city, language, source] = ["q", "status", "city", "language", "source"].map(param);
+  const [q, status, city, language, source, category] = ["q", "status", "city", "language", "source", "category"].map(param);
 
-  const [statuses, cities, languages, sources] = await Promise.all([
+  const [statuses, cities, languages, sources, categories] = await Promise.all([
     getList("candidate_status"),
     getList("city"),
     getList("language"),
     getList("lead_source"),
+    getList("lead_category"),
   ]);
 
   const digits = q?.replace(/\D/g, "");
@@ -37,6 +38,7 @@ export default async function CandidatesPage({ searchParams }: PageProps<"/candi
       search.length ? { OR: search } : {},
       city ? { cityId: city } : {},
       source ? { sourceId: source } : {},
+      category ? { categoryId: category } : {},
       language ? { languages: { some: { languageId: language } } } : {},
     ],
   };
@@ -51,6 +53,7 @@ export default async function CandidatesPage({ searchParams }: PageProps<"/candi
         city: { select: { label: true } },
         status: { select: { label: true } },
         source: { select: { label: true } },
+        category: { select: { label: true } },
         languages: { select: { language: { select: { label: true } } } },
         activities: { where: { type: "status_change" }, orderBy: { createdAt: "desc" }, take: 1, select: { createdAt: true } },
       },
@@ -60,10 +63,10 @@ export default async function CandidatesPage({ searchParams }: PageProps<"/candi
   const total = counts.reduce((sum, c) => sum + c._count, 0);
 
   const href = (patch: Record<string, string | undefined>) => {
-    const next = new URLSearchParams(Object.entries({ q, status, city, language, source, ...patch }).filter((e): e is [string, string] => !!e[1]));
+    const next = new URLSearchParams(Object.entries({ q, status, city, language, source, category, ...patch }).filter((e): e is [string, string] => !!e[1]));
     return `/candidates${next.size ? `?${next}` : ""}`;
   };
-  const filtered = !!(q || status || city || language || source);
+  const filtered = !!(q || status || city || language || source || category);
 
   return (
     <>
@@ -75,7 +78,7 @@ export default async function CandidatesPage({ searchParams }: PageProps<"/candi
           <h1 className="text-2xl font-bold">מועמדים</h1>
           <p className="text-sm text-slate-500">{total} מועמדים</p>
         </div>
-        <QuickAdd sources={sources} defaultOpen={sp.new === "1"} />
+        <QuickAdd sources={sources} categories={categories} defaultOpen={sp.new === "1"} />
       </section>
 
       <AutoFilterForm action="/candidates" className="glass flex flex-wrap gap-2 p-3">
@@ -95,6 +98,10 @@ export default async function CandidatesPage({ searchParams }: PageProps<"/candi
         <select name="source" defaultValue={source ?? ""} className={select} aria-label="מקור">
           <option value="">כל המקורות</option>
           {sources.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
+        </select>
+        <select name="category" defaultValue={category ?? ""} className={select} aria-label="קטגוריה">
+          <option value="">כל הקטגוריות</option>
+          {categories.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
         </select>
         {filtered && <ClearFiltersButton />}
       </AutoFilterForm>
@@ -124,10 +131,10 @@ export default async function CandidatesPage({ searchParams }: PageProps<"/candi
         </section>
       ) : (
         <div className="glass overflow-x-auto">
-          <table className="w-full min-w-[44rem] text-sm">
+          <table className="w-full min-w-[50rem] text-sm">
             <thead className="border-b border-slate-200/70 text-start text-xs text-slate-500">
               <tr>
-                {["שם", "טלפון", "סטטוס", "זמן בשלב", "עיר", "שפות", "מקור", "נקלט"].map((h) => (
+                {["שם", "טלפון", "סטטוס", "זמן בשלב", "עיר", "שפות", "מקור", "קטגוריה", "נקלט"].map((h) => (
                   <th key={h} className="px-4 py-3 text-start font-medium">{h}</th>
                 ))}
               </tr>
@@ -152,6 +159,7 @@ export default async function CandidatesPage({ searchParams }: PageProps<"/candi
                   <td className="px-4 py-3">{c.city?.label ?? "—"}</td>
                   <td className="px-4 py-3">{c.languages.map((l) => l.language.label).join(", ") || "—"}</td>
                   <td className="px-4 py-3">{c.source?.label ?? "—"}</td>
+                  <td className="px-4 py-3">{c.category?.label ?? "—"}</td>
                   <td className="px-4 py-3 text-slate-500">{c.createdAt.toLocaleDateString("he-IL")}</td>
                 </tr>
               ))}

@@ -13,3 +13,11 @@ export const mimeByExt: Record<string, string> = {
   ".jpeg": "image/jpeg",
   ".png": "image/png",
 };
+
+// Hebrew error for the form, or null when the upload is acceptable.
+export function uploadError(file: { name: string; size: number }): string | null {
+  if (file.size === 0) return "לא נבחר קובץ";
+  if (file.size > MAX_UPLOAD_BYTES) return "הקובץ גדול מ-10MB";
+  if (!mimeByExt[path.extname(file.name).toLowerCase()]) return "סוג קובץ לא נתמך (PDF, Word או תמונה)";
+  return null;
+}

@@ -8,6 +8,7 @@ export const listNames: Record<ListKey, string> = {
   placement_status: "סטטוסי תהליך",
   rejection_reason: "סיבות דחייה",
   lead_source: "מקורות",
+  lead_category: "קטגוריות ליד",
   language: "שפות",
   region: "אזורים",
   city: "ערים",

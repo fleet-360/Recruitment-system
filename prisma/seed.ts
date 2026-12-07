@@ -11,6 +11,7 @@ const lists: Record<ListKey, string[]> = {
   placement_status: ["נשלחו קורות חיים", "ראיונות", "תקופת ניסיון", "התקבל סופית", "נדחה", "פוטר"],
   rejection_reason: ["גיל", "חוסר התאמה לתפקיד", "חוסר התאמה לעסק", "אחר"],
   lead_source: ["דובי הסעות", "קמפיין מטא", "וואטסאפ"],
+  lead_category: [], // the office fills it from settings (job fields); demo values in demo.ts
   language: ["עברית", "ערבית", "רוסית", "אנגלית", "אמהרית", "צרפתית", "ספרדית"],
   region: ["צפון", "חיפה", "שרון", "מרכז", "תל אביב", "שפלה", "ירושלים", "דרום"],
   city: [], // seeded below, each under its region; more are added from settings

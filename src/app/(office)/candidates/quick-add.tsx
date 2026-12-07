@@ -8,8 +8,8 @@ import { createCandidate, findByPhone } from "./actions";
 
 const field = "w-full rounded-xl border border-slate-200 bg-white p-3";
 
-// S-03: 4 fields, Enter saves, duplicate warning while typing the phone.
-export function QuickAdd({ sources, defaultOpen }: { sources: Option[]; defaultOpen: boolean }) {
+// S-03: a few fields + optional CV, Enter saves, duplicate warning while typing the phone.
+export function QuickAdd({ sources, categories, defaultOpen }: { sources: Option[]; categories: Option[]; defaultOpen: boolean }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [state, action, pending] = useActionState(createCandidate, null);
   const [dup, setDup] = useState<{ id: string; fullName: string } | null>(null);
@@ -74,6 +74,21 @@ export function QuickAdd({ sources, defaultOpen }: { sources: Option[]; defaultO
                 </option>
               ))}
             </select>
+          </label>
+          <label className="block text-sm">
+            קטגוריה
+            <select name="categoryId" className={field} defaultValue="">
+              <option value="">— בחר קטגוריה —</option>
+              {categories.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="block text-sm">
+            קורות חיים <span className="text-xs text-slate-400">(PDF, Word או תמונה, עד 10MB)</span>
+            <input name="cv" type="file" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png" className={`${field} text-sm file:me-3 file:rounded-lg file:border-0 file:bg-violet-50 file:px-3 file:py-1 file:text-violet-700`} />
           </label>
           <label className="block text-sm">
             הערה
