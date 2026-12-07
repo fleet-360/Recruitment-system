@@ -440,6 +440,26 @@ async function seedLeads(db: PrismaClient) {
   console.log("demo: 7 meta leads");
 }
 
+// ───── Step: lead categories — demo values, spread over demo candidates that have none yet
+const categories = ["לוגיסטיקה ומחסנים", "ניקיון ואחזקה", "מכירות ושירות", "הסעדה", "ייצור"];
+
+async function seedCategories(db: PrismaClient) {
+  const values = [];
+  for (const [sortOrder, label] of categories.entries()) {
+    values.push(
+      await db.lookupValue.upsert({
+        where: { listKey_label: { listKey: "lead_category", label } },
+        update: {},
+        create: { listKey: "lead_category", label, sortOrder },
+      }),
+    );
+  }
+  for (const [i, c] of candidates.entries()) {
+    await db.candidate.updateMany({ where: { phone: c.phone, categoryId: null }, data: { categoryId: values[i % values.length].id } });
+  }
+  console.log(`demo: ${categories.length} lead categories`);
+}
+
 export async function seedDemo(db: PrismaClient) {
   const admin = await db.user.findFirst({ where: { role: "admin" }, orderBy: { createdAt: "asc" } });
   if (!admin) throw new Error("Demo data needs an admin — run with SEED_ADMIN_EMAIL first");
@@ -457,4 +477,5 @@ export async function seedDemo(db: PrismaClient) {
   await seedAccessLog(db);
   await seedSms(db, admin.id);
   await seedLeads(db);
+  await seedCategories(db);
 }

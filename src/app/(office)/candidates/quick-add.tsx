@@ -18,11 +18,13 @@ const field = "w-full rounded-xl border border-slate-200 bg-white p-3";
 export function QuickAdd({
   cities,
   sources,
+  categories,
   defaultOpen,
   uploadsDisabled,
 }: {
   cities: Option[];
   sources: Option[];
+  categories: Option[];
   defaultOpen: boolean;
   uploadsDisabled: boolean;
 }) {
@@ -99,6 +101,17 @@ export function QuickAdd({
               {sources.map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="block text-sm">
+            קטגוריה
+            <select name="categoryId" className={field} defaultValue="">
+              <option value="">— בחר קטגוריה —</option>
+              {categories.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.label}
                 </option>
               ))}
             </select>

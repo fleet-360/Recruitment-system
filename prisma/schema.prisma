@@ -16,6 +16,7 @@ enum ListKey {
   placement_status
   rejection_reason
   lead_source
+  lead_category
   language
   region
   city
@@ -33,13 +34,14 @@ model LookupValue {
   isActive     Boolean       @default(true) // never delete — deactivate
   systemKey    String? // values the code relies on: ready (candidate), rejected / fired (placement). Can be renamed, not deactivated
 
-  candidatesByStatus  Candidate[]         @relation("CandidateStatus")
-  candidatesBySource  Candidate[]         @relation("CandidateSource")
-  candidatesByCity    Candidate[]         @relation("CandidateCity")
-  candidateLanguages  CandidateLanguage[]
-  branches            Branch[]
-  placementsByStatus  Placement[]         @relation("PlacementStatus")
-  placementsRejection Placement[]         @relation("PlacementRejection")
+  candidatesByStatus   Candidate[]         @relation("CandidateStatus")
+  candidatesBySource   Candidate[]         @relation("CandidateSource")
+  candidatesByCity     Candidate[]         @relation("CandidateCity")
+  candidatesByCategory Candidate[]         @relation("CandidateCategory")
+  candidateLanguages   CandidateLanguage[]
+  branches             Branch[]
+  placementsByStatus   Placement[]         @relation("PlacementStatus")
+  placementsRejection  Placement[]         @relation("PlacementRejection")
 
   @@unique([listKey, label])
   @@unique([listKey, systemKey])
@@ -236,6 +238,8 @@ model Candidate {
   status             LookupValue? @relation("CandidateStatus", fields: [statusId], references: [id])
   sourceId           String?
   source             LookupValue? @relation("CandidateSource", fields: [sourceId], references: [id])
+  categoryId         String? // lead category (job field), editable list
+  category           LookupValue? @relation("CandidateCategory", fields: [categoryId], references: [id])
   summary            String? // visible to businesses
   previousExperience String? // task 31
   ownerUserId        String?

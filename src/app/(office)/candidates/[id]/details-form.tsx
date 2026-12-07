@@ -16,6 +16,7 @@ type Candidate = {
   idNumber: string | null;
   cityId: string | null;
   sourceId: string | null;
+  categoryId: string | null;
   previousExperience: string | null;
   summary: string | null;
   marketingConsent: boolean;
@@ -29,11 +30,13 @@ export function DetailsForm({
   candidate: c,
   cities,
   sources,
+  categories,
   languages,
 }: {
   candidate: Candidate;
   cities: Option[];
   sources: Option[];
+  categories: Option[];
   languages: Option[];
 }) {
   const [state, action, pending] = useActionState(updateCandidate.bind(null, c.id), null);
@@ -81,6 +84,13 @@ export function DetailsForm({
         <select name="sourceId" defaultValue={c.sourceId ?? ""} className={field}>
           <option value="">— בחר מקור —</option>
           {sources.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
+        </select>
+      </label>
+      <label>
+        קטגוריה
+        <select name="categoryId" defaultValue={c.categoryId ?? ""} className={field}>
+          <option value="">— בחר קטגוריה —</option>
+          {categories.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
         </select>
       </label>
       <label className="sm:col-span-2">

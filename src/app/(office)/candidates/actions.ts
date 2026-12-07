@@ -30,7 +30,7 @@ const phone = z.string().transform((v, ctx) => {
 const isDuplicate = (e: unknown) => e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002";
 
 // Form values are untrusted: a lookup id must belong to the expected list.
-async function assertListValue(id: string | null, listKey: "candidate_status" | "lead_source" | "city") {
+async function assertListValue(id: string | null, listKey: "candidate_status" | "lead_source" | "lead_category" | "city") {
   if (id && !(await db.lookupValue.findFirst({ where: { id, listKey }, select: { id: true } }))) {
     throw new Error(`invalid ${listKey}`);
   }
@@ -43,6 +43,7 @@ const quickSchema = z.object({
   phone,
   cityId: optional,
   sourceId: optional,
+  categoryId: optional,
   previousExperience: optional,
   note: optional,
 });
@@ -51,9 +52,10 @@ export async function createCandidate(_: FormState, formData: FormData): Promise
   const user = await requireOffice();
   const parsed = quickSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { error: parsed.error.issues[0].message };
-  const { fullName, phone, cityId, sourceId, previousExperience, note } = parsed.data;
+  const { fullName, phone, cityId, sourceId, categoryId, previousExperience, note } = parsed.data;
   await assertListValue(cityId, "city");
   await assertListValue(sourceId, "lead_source");
+  await assertListValue(categoryId, "lead_category");
 
   // Optional CV upload (task 31): validated up front so a bad file doesn't silently get dropped.
   const file = formData.get("file");
@@ -79,6 +81,7 @@ export async function createCandidate(_: FormState, formData: FormData): Promise
         phone,
         cityId,
         sourceId,
+        categoryId,
         previousExperience,
         statusId: firstStatus?.id,
         ownerUserId: user.id,
@@ -117,6 +120,7 @@ const detailsSchema = z.object({
   idNumber: optional,
   cityId: optional,
   sourceId: optional,
+  categoryId: optional,
   previousExperience: optional,
   summary: optional,
 });
@@ -127,6 +131,7 @@ export async function updateCandidate(id: string, _: FormState, formData: FormDa
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   await assertListValue(parsed.data.cityId, "city");
   await assertListValue(parsed.data.sourceId, "lead_source");
+  await assertListValue(parsed.data.categoryId, "lead_category");
 
   const languageIds = formData.getAll("languages").map(String);
   const languages = await db.lookupValue.findMany({

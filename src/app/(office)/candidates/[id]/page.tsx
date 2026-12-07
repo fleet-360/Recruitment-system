@@ -34,6 +34,7 @@ export default async function CandidatePage({ params, searchParams }: PageProps<
       city: { select: { id: true, label: true } },
       status: { select: { id: true, label: true } },
       source: { select: { id: true, label: true } },
+      category: { select: { id: true, label: true } },
       languages: { select: { language: { select: { id: true, label: true } } } },
       files: { orderBy: { uploadedAt: "desc" } },
       placements: {
@@ -50,10 +51,11 @@ export default async function CandidatePage({ params, searchParams }: PageProps<
   });
   if (!candidate) notFound();
 
-  const [statuses, cities, sources, languages, users] = await Promise.all([
+  const [statuses, cities, sources, categories, languages, users] = await Promise.all([
     getList("candidate_status").then((l) => withCurrent(l, candidate.status)),
     getList("city").then((l) => withCurrent(l, candidate.city)),
     getList("lead_source").then((l) => withCurrent(l, candidate.source)),
+    getList("lead_category").then((l) => withCurrent(l, candidate.category)),
     getList("language").then((l) => withCurrent(l, ...candidate.languages.map((x) => x.language))),
     officeUsers(),
   ]);
@@ -107,6 +109,7 @@ export default async function CandidatePage({ params, searchParams }: PageProps<
               idNumber: candidate.idNumber,
               cityId: candidate.cityId,
               sourceId: candidate.sourceId,
+              categoryId: candidate.categoryId,
               previousExperience: candidate.previousExperience,
               summary: candidate.summary,
               marketingConsent: candidate.marketingConsent,
@@ -114,6 +117,7 @@ export default async function CandidatePage({ params, searchParams }: PageProps<
             }}
             cities={cities}
             sources={sources}
+            categories={categories}
             languages={languages}
           />}
         </section>
